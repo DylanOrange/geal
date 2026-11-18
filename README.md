@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://dylanorange.github.io/files/geal.pdf" target='_blank'>
+  <a href="https://arxiv.org/abs/2412.09511" target='_blank'>
     <img src="https://img.shields.io/badge/Paper-%F0%9F%93%83-lightblue">
   </a>
   <a href="https://dylanorange.github.io/projects/geal" target='_blank'>

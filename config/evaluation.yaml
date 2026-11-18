@@ -16,7 +16,7 @@ model_3d:
   text_encoder_type: roberta-base
   training: false
   level: 3
-  fuse_level: false
+  fuse_level: false   # must match the checkpoint
 
   point_encoder:
     layers:

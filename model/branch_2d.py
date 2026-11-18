@@ -174,8 +174,8 @@ class Branch2D(nn.Module):
                                      query_pos=self.pos1d)
             text_feat *= text_mask.unsqueeze(-1).float()
 
-            # Attention map generation
-            attn = torch.einsum('blc,bcn->bln', text_feat, fused_feat.transpose(1, 2))
+            # Decode scores from the GAFM-enhanced visual features.
+            attn = torch.einsum('blc,bcn->bln', text_feat, cross_modal_feat.transpose(1, 2))
             attn = attn.sum(1) / text_mask.float().sum(1).unsqueeze(-1)
             attn_map = attn.reshape(Bn, -1, H // 14, W // 14)
             attn_map = self.learnable_upsample(torch.cat([attn_map, cls_token], dim=1))

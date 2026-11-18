@@ -13,6 +13,7 @@ sys.path.append(".")
 from utils.utils import seed_torch, read_yaml
 from utils.logger import setup_logger
 from utils.metrics import evaluating_2d
+from utils.loss import BCEDiceLoss
 from renderer.gaussian_render import Gaussian_Renderer
 from model.branch_2d import Branch2D
 from dataset.laso import LasoDataset
@@ -101,11 +102,12 @@ def train_one_epoch(model, loader, optimizer, device, renderer, logger, epoch):
     For each batch:
       - Render GT grayscale maps from 3D points and labels
       - Forward pass through the 2D model
-      - Compute binary cross-entropy loss (pixel-wise)
+      - Compute binary cross-entropy plus per-map soft Dice loss
       - Backpropagate and update weights
     """
     model.train()
     loss_sum = 0
+    criterion = BCEDiceLoss()
 
     for i, (point, _, _, question, _, label) in enumerate(loader):
         optimizer.zero_grad()
@@ -120,8 +122,8 @@ def train_one_epoch(model, loader, optimizer, device, renderer, logger, epoch):
         # Forward pass
         pred = model(question, point)
 
-        # Binary classification loss (affordance heatmap)
-        loss = nn.BCELoss()(pred, gray_images)
+        # Equal-weight BCE and soft Dice for the affordance heatmap.
+        loss = criterion(pred, gray_images)
         loss.backward()
         optimizer.step()
 

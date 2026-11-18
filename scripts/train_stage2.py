@@ -61,13 +61,25 @@ def build_dataloader(cfg):
     return train_loader, test_loader
 
 
-def build_optimizer(model, opt_cfg):
-    """Set up optimizer and scheduler for 3D branch."""
+def configure_stage2_teacher(model_2d):
+    """Freeze the pretrained teacher while training the CAM upsampler."""
+    model_2d.requires_grad_(False)
+    model_2d.eval()
+    model_2d.feature_upsampler.requires_grad_(True)
+    model_2d.feature_upsampler.train()
+
+
+def build_optimizer(model, opt_cfg, model_2d=None):
+    """Optimize the 3D branch and the trainable 2D CAM upsampler."""
     param_dicts = [
         {"params": [p for n, p in model.named_parameters() if "text_encoder" not in n and p.requires_grad]},
         {"params": [p for n, p in model.named_parameters() if "text_encoder" in n and p.requires_grad],
          "lr": opt_cfg["tlr"]},
     ]
+    if model_2d is not None:
+        param_dicts.append({
+            "params": [p for p in model_2d.feature_upsampler.parameters() if p.requires_grad],
+        })
     optimizer = torch.optim.Adam(
         params=param_dicts,
         lr=opt_cfg["lr"],
@@ -88,15 +100,12 @@ def build_optimizer(model, opt_cfg):
 def train_one_epoch(model_3d, model_2d, loader, optimizer, device, criterion_hm, logger, epoch, train_cfg):
     """
     One training epoch:
-      - Freeze 2D branch (teacher)
+      - Freeze the 2D teacher except for its CAM upsampler
       - Compute 3D affordance heatmaps and alignment loss
     """
     model_3d.train()
-    model_2d.eval()
+    configure_stage2_teacher(model_2d)
     loss_sum = 0
-
-    for _, p in model_2d.named_parameters():
-        p.requires_grad = False
 
     for i, (point, _, _, question, _, label) in enumerate(loader):
 
@@ -108,9 +117,9 @@ def train_one_epoch(model_3d, model_2d, loader, optimizer, device, criterion_hm,
         feat_2d, render_feats = model_2d(question, point, feat_3d)
 
         # --- Losses ---
-        loss_kld = nn.MSELoss()(render_feats, feat_2d)
+        loss_consis = nn.MSELoss()(render_feats, feat_2d)
         loss_hm = criterion_hm(pred_3d, label)
-        loss = loss_hm + train_cfg["kl_loss_weight"]*loss_kld
+        loss = loss_hm + train_cfg["kl_loss_weight"] * loss_consis
 
         loss.backward()
         optimizer.step()
@@ -217,11 +226,17 @@ def main(cfg_path="config/train_stage2.yaml"):
         logger.debug(f"Resuming 3D model from {ckpt_path}")
         ckpt = torch.load(ckpt_path, map_location=device)
         model_3d.load_state_dict(ckpt["model"], strict=False)
+        if "feature_upsampler" in ckpt:
+            model_2d.feature_upsampler.load_state_dict(ckpt["feature_upsampler"])
+        else:
+            logger.warning("Resume checkpoint has no CAM upsampler weights; using its initialization.")
 
-    optimizer, scheduler = build_optimizer(model_3d, cfg["optimizer"])
+    configure_stage2_teacher(model_2d)
+    optimizer, scheduler = build_optimizer(model_3d, cfg["optimizer"], model_2d=model_2d)
 
     # Count trainable params
     count_trainable_params(model_3d)
+    count_trainable_params(model_2d)
 
     # Training loop
     best_IOU = 0
@@ -240,6 +255,7 @@ def main(cfg_path="config/train_stage2.yaml"):
             model_path = os.path.join(save_dir, f"best_model_{sign}.pt")
             torch.save({
                 "model": model_3d.state_dict(),
+                "feature_upsampler": model_2d.feature_upsampler.state_dict(),
                 "optimizer": optimizer.state_dict(),
                 "Epoch": epoch
             }, model_path)

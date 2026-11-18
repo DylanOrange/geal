@@ -178,7 +178,10 @@ def main():
 
     print("\n Checkpoint loaded:", cfg["ckpt"])
     if status.missing_keys:
-        print("Missing keys:", status.missing_keys)
+        raise RuntimeError(
+            f"Checkpoint is missing {len(status.missing_keys)} weights (e.g. {status.missing_keys[:3]}). "
+            "Check that model_3d settings such as fuse_level match the checkpoint."
+        )
     if status.unexpected_keys:
         print("Unexpected keys:", status.unexpected_keys)
 

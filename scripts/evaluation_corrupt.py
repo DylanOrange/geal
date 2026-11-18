@@ -98,7 +98,12 @@ def main():
     # Load model
     model = Branch3D(cfg["model_3d"])
     ckpt = torch.load(cfg["ckpt"], map_location=device)
-    model.load_state_dict(ckpt["model"], strict=False)
+    status = model.load_state_dict(ckpt["model"], strict=False)
+    if status.missing_keys:
+        raise RuntimeError(
+            f"Checkpoint is missing {len(status.missing_keys)} weights (e.g. {status.missing_keys[:3]}). "
+            "Check that model_3d settings such as fuse_level match the checkpoint."
+        )
     model.to(device)
     print(f"\n Checkpoint loaded: {cfg['ckpt']}")
 
