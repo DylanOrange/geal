@@ -19,7 +19,7 @@ sys.path.append(".")
 from model.branch_3d import Branch3D
 from dataset.laso import LasoDataset
 from dataset.piad import PiadDataset
-from utils.utils import seed_torch, read_yaml
+from utils.utils import seed_torch, read_yaml, check_checkpoint_keys
 from utils.metrics import calculate_batch_iou_auc, calculate_batch_sim, calculate_batch_mae
 from dataset.data_utils import CLASSES, AFFORDANCES
 
@@ -177,13 +177,7 @@ def main():
     model.to(device)
 
     print("\n Checkpoint loaded:", cfg["ckpt"])
-    if status.missing_keys:
-        raise RuntimeError(
-            f"Checkpoint is missing {len(status.missing_keys)} weights (e.g. {status.missing_keys[:3]}). "
-            "Check that model_3d settings such as fuse_level match the checkpoint."
-        )
-    if status.unexpected_keys:
-        print("Unexpected keys:", status.unexpected_keys)
+    check_checkpoint_keys(status)
 
     # Load dataset
     if cfg["dataset"] == "laso":

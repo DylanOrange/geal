@@ -50,3 +50,15 @@ def read_yaml(path):
 def multisplit(delimiters, string, maxsplit=0):
     regexPattern = '|'.join(map(re.escape, delimiters))
     return re.split(regexPattern, string, maxsplit)
+
+
+def check_checkpoint_keys(status, ignore_prefixes=("feature_downsampler.",)):
+	"""Fail loudly when the model and checkpoint structures differ (e.g. mismatched fuse_level).
+	feature_downsampler is only used in Stage-2 training, so it is expected to be unused at evaluation."""
+	unexpected = [k for k in status.unexpected_keys if not k.startswith(ignore_prefixes)]
+	if status.missing_keys or unexpected:
+		raise RuntimeError(
+			f"Checkpoint does not match the model: {len(status.missing_keys)} missing "
+			f"(e.g. {status.missing_keys[:3]}), {len(unexpected)} unexpected (e.g. {unexpected[:3]}). "
+			"Check that model_3d settings such as fuse_level match the checkpoint."
+		)

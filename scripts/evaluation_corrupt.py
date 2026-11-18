@@ -18,7 +18,7 @@ sys.path.append(".")
 
 from model.branch_3d import Branch3D
 from dataset.corrupt import CorruptDataset
-from utils.utils import seed_torch, read_yaml
+from utils.utils import seed_torch, read_yaml, check_checkpoint_keys
 from utils.metrics import calculate_batch_iou_auc, calculate_batch_sim, calculate_batch_mae
 
 CORRUPT_TYPES = ['scale', 'jitter', 'rotate', 'dropout_global', 'dropout_local', 'add_global', 'add_local']
@@ -99,11 +99,7 @@ def main():
     model = Branch3D(cfg["model_3d"])
     ckpt = torch.load(cfg["ckpt"], map_location=device)
     status = model.load_state_dict(ckpt["model"], strict=False)
-    if status.missing_keys:
-        raise RuntimeError(
-            f"Checkpoint is missing {len(status.missing_keys)} weights (e.g. {status.missing_keys[:3]}). "
-            "Check that model_3d settings such as fuse_level match the checkpoint."
-        )
+    check_checkpoint_keys(status)
     model.to(device)
     print(f"\n Checkpoint loaded: {cfg['ckpt']}")
 
